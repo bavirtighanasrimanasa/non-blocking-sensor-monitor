@@ -1,35 +1,66 @@
-# Non-Blocking ESP32 Sensor Monitor
+# ESP32 Temperature Monitoring System – Level 3
 
-## Project Description
-This project uses an ESP32 and DHT22 temperature sensor to monitor temperature and control an LED.
-
-## Components
-- ESP32 DevKit V1
-- DHT22 Temperature Sensor
-- LED
+## Project Overview
+An ESP32-based temperature monitoring system using a DHT22 sensor. It reads temperature values, controls an LED, and sends readings to an MQTT broker using WiFi.
 
 ## Features
 - Reads temperature every 2 seconds.
 - Turns the LED ON when temperature exceeds 30°C.
-- Turns the LED OFF when temperature is 30°C or below.
-- Prints system status every 1 second.
-- Uses millis() for non-blocking timing.
-- No delay() function in the main loop.
+- Publishes temperature readings to HiveMQ using MQTT.
+- Detects network disconnection and attempts reconnection.
+- Stores readings in an offline buffer when disconnected.
+- Sends buffered readings after reconnection.
+- Uses non-blocking timing with `millis()`.
 
-## Why Non-Blocking Timing?
-The previous program used delay(2000), which stopped the main loop for 2 seconds.
+## Components
+- ESP32
+- DHT22 temperature sensor
+- LED
+- 220-ohm resistor
+- Wokwi simulator
 
-The updated program uses millis() to check elapsed time. This allows multiple tasks to execute at different intervals without deliberately pausing the main loop.
+## Connections
 
-Two independent tasks are implemented:
-1. Temperature monitoring – every 2 seconds.
-2. System status printing – every 1 second.
+| Component | ESP32 pin |
+|---|---|
+| DHT22 VCC | 3V3 |
+| DHT22 DATA | GPIO 15 |
+| DHT22 GND | GND |
+| LED anode (through resistor) | GPIO 2 |
+| LED cathode | GND |
 
-## How to Run
-1. Open the project in Wokwi.
-2. Start the ESP32 simulation.
-3. Open the Serial Monitor.
-4. Change the temperature to test the LED response.
+## MQTT Configuration
+- Broker: broker.hivemq.com
+- Port: 1883
+- Topic: `upstartinterns/level3/esp32temp-7319/temperature`
+- Data format: JSON
 
-## Result
-The ESP32 monitors temperature and controls the LED while independently printing system status at a different rate.
+Example:
+`{"id":1,"temperature_c":24.50}`
+
+## Offline Buffering
+When the network is disconnected, temperature readings are stored in a RAM buffer. After reconnection, the ESP32 publishes the stored readings to HiveMQ.
+
+The buffer holds up to 20 readings. If full, the oldest reading is dropped. Buffered readings are lost if the ESP32 resets or loses power.
+
+## Testing
+- Verified temperature readings in Wokwi.
+- Verified MQTT messages arriving in HiveMQ.
+- Tested network disconnection using the `D` command.
+- Tested network restoration using the `R` command.
+- Verified delivery of buffered readings after reconnection.
+
+## Serial Commands
+- `D` – Force network offline for testing.
+- `R` – Restore network connection.
+
+## Libraries
+- DHT sensor library for ESPx
+- PubSubClient
+
+## Limitations
+- Offline buffer uses RAM and is not persistent.
+- MQTT publishing uses QoS 0.
+
+## Simulator
+Built and tested using Wokwi.
