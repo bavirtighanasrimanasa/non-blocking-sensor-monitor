@@ -1,0 +1,190 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESP32 IoT Temperature Dashboard</title>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #eef2f7;
+      margin: 0;
+      padding: 25px;
+      text-align: center;
+    }
+
+    h1 { color: #1e293b; }
+
+    .dashboard {
+      max-width: 750px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      padding: 25px;
+      margin: 18px 0;
+      border-radius: 12px;
+      box-shadow: 0 3px 12px #00000015;
+    }
+
+    .temperature {
+      font-size: 52px;
+      font-weight: bold;
+      color: #2563eb;
+    }
+
+    .status {
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .connected { color: green; }
+    .disconnected { color: red; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+    }
+
+    button {
+      padding: 10px 20px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="dashboard">
+    <h1>ESP32 IoT Temperature Monitor</h1>
+    <p>Real-Time MQTT Dashboard</p>
+
+    <div class="card">
+      <h2>Current Temperature</h2>
+      <div class="temperature" id="temperature">-- °C</div>
+      <p class="status" id="tempStatus">Waiting for data...</p>
+    </div>
+
+    <div class="card">
+      <h2>MQTT Connection</h2>
+      <p id="connection" class="disconnected">Disconnected</p>
+    </div>
+
+    <div class="card">
+      <h2>Latest Reading</h2>
+      <p id="lastReading">No readings received</p>
+    </div>
+
+    <div class="card">
+      <h2>Temperature History</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Temperature</th>
+          </tr>
+        </thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+
+    <button onclick="connectMQTT()">Reconnect MQTT</button>
+  </div>
+
+  <script>
+    const broker = "wss://broker.hivemq.com:8884/mqtt";
+
+    const topic =
+      "upstartinterns/level3/esp32temp-7319/temperature";
+
+    let client;
+
+    function connectMQTT() {
+      if (client) {
+        client.end(true);
+      }
+
+      document.getElementById("connection").textContent =
+        "Connecting...";
+
+      client = mqtt.connect(broker);
+
+      client.on("connect", function () {
+        const connection = document.getElementById("connection");
+        connection.textContent = "Connected";
+        connection.className = "connected";
+        client.subscribe(topic);
+      });
+
+      client.on("message", function (receivedTopic, message) {
+        if (receivedTopic !== topic) return;
+
+        try {
+          const data = JSON.parse(message.toString());
+          const temp = Number(data.temperature_c);
+
+          if (!Number.isFinite(temp)) return;
+
+          document.getElementById("temperature").textContent =
+            temp.toFixed(2) + " °C";
+
+          document.getElementById("tempStatus").textContent =
+            temp > 30 ? "HIGH TEMPERATURE" : "NORMAL TEMPERATURE";
+
+          document.getElementById("tempStatus").style.color =
+            temp > 30 ? "red" : "green";
+
+          const now = new Date().toLocaleTimeString();
+
+          document.getElementById("lastReading").textContent =
+            "Last updated: " + now;
+
+          const row = document.createElement("tr");
+          const timeCell = document.createElement("td");
+          const tempCell = document.createElement("td");
+
+          timeCell.textContent = now;
+          tempCell.textContent = temp.toFixed(2) + " °C";
+
+          row.appendChild(timeCell);
+          row.appendChild(tempCell);
+
+          const history = document.getElementById("history");
+          history.prepend(row);
+
+          while (history.children.length > 10) {
+            history.removeChild(history.lastChild);
+          }
+        } catch (error) {
+          console.error("Invalid MQTT message:", error);
+        }
+      });
+
+      client.on("error", function (error) {
+        console.error("MQTT error:", error);
+      });
+
+      client.on("close", function () {
+        const connection = document.getElementById("connection");
+        connection.textContent = "Disconnected";
+        connection.className = "disconnected";
+      });
+    }
+
+    connectMQTT();
+  </script>
+</body>
+</html>
